@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "qqq_link",
+  "version": "${version}",
+  "name": "QQQ-LINK",
+  "description": "Keeps this instance synchronized with the official QQQ Craft modpack: review the changes in-game, QQQ-LINK downloads, verifies and installs them.",
+  "authors": ["QQQ Craft"],
+  "contact": {
+    "homepage": "https://github.com/mrbear22/qqq-craft"
+  },
+  "icon": "assets/qqq_link/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "preLaunch": ["com.qqqlink.client.QqqLinkPreLaunch"]
+  },
+  "mixins": ["qqq_link.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "minecraft": "1.21.1",
+    "java": ">=21"
+  }
+}

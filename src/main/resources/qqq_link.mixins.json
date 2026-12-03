@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.qqqlink.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "MinecraftClientMixin",
+    "QuickPlayMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
