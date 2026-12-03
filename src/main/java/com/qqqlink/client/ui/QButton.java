@@ -6,7 +6,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 
-/** Flat, dark button in the QQQ-LINK style, with keyboard focus and narration from ButtonWidget. */
+/** Wooden button in the QQQ brand style, with keyboard focus and narration from ButtonWidget. */
 public class QButton extends ButtonWidget {
     public enum Style { PRIMARY, SECONDARY, DANGER }
 
@@ -28,24 +28,33 @@ public class QButton extends ButtonWidget {
         hover += (hot ? 1 : -1) * dt * 8f;
         hover = Math.max(0, Math.min(1, hover));
 
-        int accent = switch (style) {
-            case PRIMARY -> Theme.NEW;
-            case SECONDARY -> 0xFF8A919B;
-            case DANGER -> Theme.REMOVED;
-        };
+        // Launcher "До гри" button: a wooden block with a darker edge underneath that lifts on hover.
+        int face, faceHot, edge, text, textHot;
+        switch (style) {
+            case PRIMARY -> { face = 0xFF8B4513; faceHot = 0xFFA0522D; edge = 0xFF4B2D0B; text = 0xFFF0E6D6; textHot = Theme.GOLD; }
+            case DANGER -> { face = 0xFFB3261E; faceHot = 0xFFCF3A2F; edge = 0xFF6B1410; text = 0xFFFDF0E8; textHot = 0xFFFFFFFF; }
+            default -> { face = 0xFFF4E4BA; faceHot = 0xFFFDFBDF; edge = 0xFF7B674F; text = Theme.TEXT; textHot = Theme.ACCENT; }
+        }
+        if (!active) {
+            face = 0xFF6B6259;
+            faceHot = face;
+            edge = 0xFF4A433D;
+            text = 0xFFA39A90;
+            textHot = text;
+        }
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-        int base = style == Style.PRIMARY ? 0xFF1E3A28 : 0xFF1A1E25;
-        int hi = style == Style.PRIMARY ? 0xFF2A5537 : (style == Style.DANGER ? 0xFF4A2026 : 0xFF2A303A);
-        int bg = active ? Theme.lerpColor(hover, base, hi) : 0xFF16191E;
-        ctx.fill(x, y, x + w, y + h, bg);
-        ctx.fill(x, y, x + w, y + 1, active ? Theme.withAlpha(accent, (int) (0x50 + 0x60 * hover)) : 0x20FFFFFF);
-        ctx.fill(x, y + h - 1, x + w, y + h, 0x40000000);
-        ctx.drawBorder(x, y, w, h, active ? Theme.lerpColor(hover, 0xFF2E343E, accent) : 0xFF23272E);
+        int lift = Math.round(hover);
+        int ft = y - lift, fb = y + h - 3 - lift;
+        ctx.fill(x, ft + 2, x + w, y + h, edge);
+        ctx.fill(x, ft, x + w, fb, Theme.lerpColor(hover, face, faceHot));
+        ctx.drawBorder(x, ft, w, fb - ft, edge);
+        ctx.fill(x + 1, ft + 1, x + w - 1, ft + 2, 0x30FFFFFF);
+        if (isFocused() && active) ctx.drawBorder(x - 1, ft - 1, w + 2, y + h - ft + 2, Theme.GOLD);
 
         TextRenderer tr = MinecraftClient.getInstance().textRenderer;
-        int color = !active ? Theme.TEXT_FAINT : (style == Style.PRIMARY ? Theme.lerpColor(hover, 0xFFBFEFCB, 0xFFFFFFFF) : Theme.lerpColor(hover, Theme.TEXT_DIM, Theme.TEXT));
         String label = tr.trimToWidth(getMessage().getString(), w - 8);
         int tw = tr.getWidth(label);
-        ctx.drawText(tr, label, x + (w - tw) / 2, y + (h - 8) / 2, color, style == Style.PRIMARY && active);
+        int ty = ft + (fb - ft - 8) / 2 + 1;
+        ctx.drawText(tr, label, x + (w - tw) / 2, ty, Theme.lerpColor(hover, text, textHot), style != Style.SECONDARY && active);
     }
 }

@@ -139,8 +139,10 @@ public final class SyncScreen extends QqqScreen {
                 lines.set(2, Text.literal(textRenderer.trimToWidth(orderedToString(lines.get(2)), w - 28) + "…").asOrderedText());
             }
             int h = lines.size() * 10 + 6;
-            ctx.fill(x, y, x + w, y + h, Theme.withAlpha(banner.getKey(), 0x26));
-            ctx.fill(x, y, x + 2, y + h, banner.getKey());
+            ctx.fill(x, y + 1, x + w + 1, y + h + 2, Theme.PANEL_SHADOW);
+            ctx.fill(x, y, x + w, y + h, Theme.PAPER_BRIGHT);
+            ctx.fill(x, y, x + w, y + h, Theme.withAlpha(banner.getKey(), 0x18));
+            ctx.drawBorder(x, y, w, h, Theme.withAlpha(banner.getKey(), 0xA0));
             int ly = y + 4;
             for (OrderedText line : lines) {
                 ctx.drawText(textRenderer, line, x + 8, ly, Theme.TEXT, false);
@@ -161,9 +163,11 @@ public final class SyncScreen extends QqqScreen {
             boolean selected = filter == c;
             int count = counts.get(c);
             int color = Theme.color(c);
-            ctx.fill(cx, y, cx + chipW, y + CHIP_H, selected ? Theme.withAlpha(color, 0x30) : (hover ? 0xC01A1F27 : Theme.PANEL));
-            ctx.fill(cx, y, cx + 2, y + CHIP_H, count > 0 ? color : Theme.withAlpha(color, 0x50));
-            ctx.drawBorder(cx, y, chipW, CHIP_H, selected ? color : (hover ? 0xFF3A414D : Theme.PANEL_BORDER));
+            ctx.fill(cx, y + 2, cx + chipW + 1, y + CHIP_H + 2, Theme.PANEL_SHADOW);
+            ctx.fillGradient(cx, y, cx + chipW, y + CHIP_H, hover ? Theme.PAPER_BRIGHT : Theme.PAPER_TOP, hover ? Theme.PAPER_TOP : Theme.PAPER_BOTTOM);
+            if (selected) ctx.fill(cx, y, cx + chipW, y + CHIP_H, Theme.withAlpha(color, 0x22));
+            ctx.drawBorder(cx, y, chipW, CHIP_H, selected ? color : (hover ? Theme.ACCENT : Theme.PANEL_BORDER));
+            if (selected) ctx.drawBorder(cx + 1, y + 1, chipW - 2, CHIP_H - 2, Theme.withAlpha(color, 0x80));
             ctx.drawItem(Theme.icon(c), cx + 6, y + 5);
             ctx.drawText(textRenderer, Integer.toString(count), cx + 26, y + 4, count > 0 ? color : Theme.TEXT_FAINT, false);
             String label = textRenderer.trimToWidth(Tr.t("category.short." + Theme.key(c)).getString(), chipW - 30);
@@ -212,14 +216,14 @@ public final class SyncScreen extends QqqScreen {
             int trackX = listX + listW - 3;
             int thumbH = Math.max(14, (int) ((long) listH * listH / contentH));
             int thumbY = listY + (int) ((listH - thumbH) * (scroll / Math.max(1, maxScroll)));
-            ctx.fill(trackX, listY, trackX + 2, listY + listH, 0x30FFFFFF);
-            ctx.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, 0xA0FFFFFF);
+            ctx.fill(trackX - 1, listY + 2, trackX + 2, listY + listH - 2, 0x26A57C55);
+            ctx.fillGradient(trackX - 1, thumbY, trackX + 2, thumbY + thumbH, Theme.LINE, Theme.ACCENT);
         }
 
         // Footer summary
         String summary = Tr.t("summary.footer", Theme.bytes(report.downloadBytes()), report.upToDate, report.preserved).getString();
         summary = textRenderer.trimToWidth(summary, Math.max(0, footerTextRight - left()));
-        ctx.drawText(textRenderer, summary, left(), footerY() + 6, Theme.TEXT_DIM, false);
+        ctx.drawText(textRenderer, summary, left(), footerY() + 6, Theme.LIGHT_DIM, false);
     }
 
     private List<Map.Entry<Integer, Text>> banners() {
@@ -230,7 +234,7 @@ public final class SyncScreen extends QqqScreen {
         }
         if (controller.newConflictsFound()) list.add(Map.entry(Theme.CONFLICT, Tr.t("banner.new_conflicts")));
         if (controller.compatibilityWarning() != null) list.add(Map.entry(Theme.CONFLICT, Text.literal(controller.compatibilityWarning())));
-        if (controller.escapeAllowed()) list.add(Map.entry(0xFF8A919B, Tr.t("banner.escape")));
+        if (controller.escapeAllowed()) list.add(Map.entry(Theme.LINE, Tr.t("banner.escape")));
         if (actionError != null) list.add(Map.entry(Theme.ERROR, Text.literal(actionError)));
         return list;
     }
@@ -299,7 +303,7 @@ public final class SyncScreen extends QqqScreen {
         String count = "· " + r.count;
         ctx.drawText(textRenderer, count, x + 18 + lw, y + 5, Theme.TEXT_FAINT, false);
         int lineX = x + 24 + lw + textRenderer.getWidth(count);
-        ctx.fill(lineX, y + 9, listX + listW - 10, y + 10, Theme.withAlpha(color, 0x30));
+        ctx.fill(lineX, y + 9, listX + listW - 10, y + 10, Theme.withAlpha(color, 0x40));
     }
 
     private void drawItemRow(DrawContext ctx, Change c, int y, int h, boolean hover, int mouseX, int mouseY) {
@@ -307,8 +311,7 @@ public final class SyncScreen extends QqqScreen {
         int x0 = listX + 2;
         int x1 = listX + listW - 6;
         boolean open = expanded.contains(c);
-        if (hover || open) ctx.fill(x0, y, x1, y + h, open ? 0x10FFFFFF : Theme.ROW_HOVER);
-        ctx.fill(x0, y + 2, x0 + 2, y + h - 2, Theme.withAlpha(color, open ? 0xFF : 0x80));
+        if (hover || open) ctx.fill(x0, y, x1, y + h, open ? 0x0C8B4513 : Theme.ROW_HOVER);
 
         ctx.drawText(textRenderer, open ? "▾" : "▸", x0 + 6, y + 6, Theme.TEXT_FAINT, false);
         Theme.badge(ctx, textRenderer, x0 + 16, y + 4, 12, color, Theme.glyph(c.category));
@@ -326,7 +329,7 @@ public final class SyncScreen extends QqqScreen {
         }
         String action = actionLabel(c).getString();
         action = textRenderer.trimToWidth(action, actionW - 4);
-        ctx.drawText(textRenderer, action, x1 - 6 - textRenderer.getWidth(action), y + 6, Theme.lerpColor(0.25f, color, Theme.TEXT), false);
+        ctx.drawText(textRenderer, action, x1 - 6 - textRenderer.getWidth(action), y + 6, color, false);
 
         hits.add(new Hit(x0, Math.max(y, listY), x1, Math.min(y + ROW_H, listY + listH), () -> {
             if (!expanded.remove(c)) expanded.add(c);
@@ -353,9 +356,9 @@ public final class SyncScreen extends QqqScreen {
         int w = textRenderer.getWidth(label) + 18;
         int h = 14;
         boolean hover = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
-        ctx.fill(x, y, x + w, y + h, selected ? Theme.withAlpha(color, 0x40) : (hover ? 0x20FFFFFF : 0x10FFFFFF));
-        ctx.drawBorder(x, y, w, h, selected ? color : (hover ? 0xFF4A515C : 0xFF30353E));
-        ctx.fill(x + 4, y + 5, x + 8, y + 9, selected ? color : 0xFF4A515C);
+        ctx.fill(x, y, x + w, y + h, selected ? Theme.withAlpha(color, 0x2A) : (hover ? Theme.PAPER_BRIGHT : Theme.PAPER_TOP));
+        ctx.drawBorder(x, y, w, h, selected ? color : (hover ? Theme.ACCENT : Theme.LINE));
+        ctx.fill(x + 4, y + 5, x + 8, y + 9, selected ? color : Theme.LINE);
         ctx.drawText(textRenderer, label, x + 12, y + 3, selected ? Theme.TEXT : Theme.TEXT_DIM, false);
         if (y >= listY && y + h <= listY + listH) hits.add(new Hit(x, y, x + w, y + h, action));
         return x + w;

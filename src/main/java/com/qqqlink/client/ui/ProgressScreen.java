@@ -109,7 +109,7 @@ public final class ProgressScreen extends QqqScreen {
         int y = bodyTop() + 6;
         int h = bodyBottom() - y - 6;
         Theme.panel(ctx, x, y, w, h);
-        ctx.fill(x, y, x + 2, y + h, Theme.ACCENT);
+        Theme.horns(ctx, x, y, w);
         int ix = x + 14;
         int iw = w - 28;
         int cy = y + 12;
@@ -117,7 +117,7 @@ public final class ProgressScreen extends QqqScreen {
         Stager.Phase phase = p.phase();
         Text title = Tr.t("progress.phase." + phase.name().toLowerCase());
         Theme.spinner(ctx, ix + 5, cy + 4, 5, Theme.ACCENT);
-        ctx.drawText(textRenderer, title, ix + 18, cy, Theme.TEXT, true);
+        ctx.drawText(textRenderer, title, ix + 18, cy, Theme.ACCENT, false);
         String pct = Math.round(actual * 100) + "%";
         ctx.drawText(textRenderer, pct, ix + iw - textRenderer.getWidth(pct), cy, Theme.ACCENT, false);
         cy += 14;
@@ -151,7 +151,7 @@ public final class ProgressScreen extends QqqScreen {
             int sw = textRenderer.getWidth(size);
             ctx.drawText(textRenderer, textRenderer.trimToWidth(name, iw - sw - 8), ix, cy, Theme.TEXT, false);
             ctx.drawText(textRenderer, size, ix + iw - sw, cy, Theme.TEXT_FAINT, false);
-            Theme.bar(ctx, ix, cy + 10, iw, 3, a.size() <= 0 ? 0 : (double) a.done() / a.size(), Theme.UPDATED, false);
+            Theme.bar(ctx, ix, cy + 10, iw, 3, a.size() <= 0 ? 0 : (double) a.done() / a.size(), Theme.PANEL_BORDER, false);
             cy += 18;
         }
 
