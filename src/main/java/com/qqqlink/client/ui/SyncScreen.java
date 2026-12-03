@@ -344,7 +344,7 @@ public final class SyncScreen extends QqqScreen {
             }
             if (c.isConflict() && dy + 18 <= y + h) {
                 int bx = nameX;
-                bx = toggle(ctx, bx, dy + 3, Tr.t("conflict.replace"), c.resolution == Change.Resolution.REPLACE, Theme.UPDATED, mouseX, mouseY,
+                bx = toggle(ctx, bx, dy + 3, Tr.t(c.kind == Change.Kind.CONFLICT_EDITED ? "conflict.restore" : "conflict.replace"), c.resolution == Change.Resolution.REPLACE, Theme.UPDATED, mouseX, mouseY,
                         () -> c.resolution = Change.Resolution.REPLACE);
                 toggle(ctx, bx + 6, dy + 3, Tr.t("conflict.keep"), c.resolution == Change.Resolution.KEEP, Theme.CONFLICT, mouseX, mouseY,
                         () -> c.resolution = Change.Resolution.KEEP);
@@ -380,6 +380,7 @@ public final class SyncScreen extends QqqScreen {
             case REPLACE -> Tr.t(config ? "action.overwrite" : "action.update");
             case REMOVE -> Tr.t("action.remove");
             case RELEASE -> Tr.t("action.release");
+            case CONFLICT_EDITED -> Tr.t(c.resolution == Change.Resolution.REPLACE ? "action.restore" : "action.conflict_keep");
             case CONFLICT_UNMANAGED, CONFLICT_MODIFIED, CONFLICT_DUPLICATE ->
                     Tr.t(c.resolution == Change.Resolution.REPLACE ? "action.conflict_replace" : "action.conflict_keep");
         };

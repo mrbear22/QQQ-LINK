@@ -25,6 +25,8 @@ public final class Layout {
     public final Path managedNextFile;
     public final Path lockFile;
     public final Path updaterDir;
+    /** Player-maintained list of extra personal files (see PersonalFiles). */
+    public final Path ignoreFile;
 
     public Layout(Path gameDir) {
         this.gameDir = gameDir.toAbsolutePath().normalize();
@@ -43,6 +45,7 @@ public final class Layout {
         this.managedNextFile = dataDir.resolve("managed.next.json");
         this.lockFile = dataDir.resolve("updater.lock");
         this.updaterDir = dataDir.resolve("updater");
+        this.ignoreFile = dataDir.resolve("ignore.txt");
     }
 
     /** Resolves a validated, '/'-separated path relative to the game directory. */

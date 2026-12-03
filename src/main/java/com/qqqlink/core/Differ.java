@@ -23,8 +23,12 @@ import java.util.Set;
  *   <li>On disk == target: up to date (and registered as managed).</li>
  *   <li>Missing: NEW, or UPDATED when it replaces a managed jar of the same project under another name.</li>
  *   <li>Different, managed and untouched since install: UPDATED / CONFIGURATION.</li>
- *   <li>Different, managed config edited by the player: kept while the pack's version is unchanged,
- *       CONFLICT once the pack ships a new version.</li>
+ *   <li>Different, managed config edited by the player: CONFLICT, so the player can restore the
+ *       pack's version or keep their own (a kept file is not asked about again until the pack
+ *       changes it).</li>
+ *   <li>Personal files ({@link PersonalFiles}: options, keybinds, minimaps, configs that mods
+ *       rewrite themselves): installed when missing, otherwise left alone; only a new version in
+ *       the pack is offered, with "keep mine" preselected.</li>
  *   <li>Different and unmanaged: CONFLICT (unless the player already chose to keep it).</li>
  *   <li>Managed, no longer in the pack: REMOVED (edited configs are released and kept instead).</li>
  * </ul>
@@ -33,10 +37,16 @@ import java.util.Set;
 public final class Differ {
     private final LocalFiles local;
     private final ManagedState state;
+    private final PersonalFiles personal;
 
     public Differ(LocalFiles local, ManagedState state) {
+        this(local, state, PersonalFiles.load(local.layout()));
+    }
+
+    public Differ(LocalFiles local, ManagedState state, PersonalFiles personal) {
         this.local = local;
         this.state = state;
+        this.personal = personal;
     }
 
     public ChangeReport diff(PackIndex pack) throws IOException {
@@ -73,6 +83,7 @@ public final class Differ {
             ManagedState.Decision decision = state.decisions.get(p);
             boolean kept = decision != null && decision.keep && t.sha512().equals(decision.targetSha512);
             boolean config = PackFile.isConfigLike(p);
+            boolean own = config && personal.matches(p);
 
             if (t.sha512().equals(onDisk)) {
                 upToDate++;
@@ -106,14 +117,19 @@ public final class Differ {
             // The file exists and differs from the target.
             if (managed != null) {
                 boolean untouched = onDisk.equals(managed.sha512);
+                boolean packChanged = !managed.sha512.equals(t.sha512());
                 if (untouched || !config) {
                     changes.add(change(config ? Change.Category.CONFIGURATION : Change.Category.UPDATED, Change.Kind.REPLACE, p, null, t));
-                } else if (managed.sha512.equals(t.sha512()) || kept) {
-                    preserved++; // the player's own edits of a pack config the pack did not change
+                } else if (kept || (own && !packChanged)) {
+                    preserved++; // the player's settings
+                } else if (own) {
+                    Change c = change(Change.Category.CONFLICT, Change.Kind.CONFLICT_MODIFIED, p, null, t);
+                    c.resolution = Change.Resolution.KEEP;
+                    changes.add(c);
                 } else {
-                    changes.add(change(Change.Category.CONFLICT, Change.Kind.CONFLICT_MODIFIED, p, null, t));
+                    changes.add(change(Change.Category.CONFLICT, packChanged ? Change.Kind.CONFLICT_MODIFIED : Change.Kind.CONFLICT_EDITED, p, null, t));
                 }
-            } else if (kept) {
+            } else if (kept || own) {
                 preserved++;
             } else {
                 changes.add(change(Change.Category.CONFLICT, Change.Kind.CONFLICT_UNMANAGED, p, null, t));

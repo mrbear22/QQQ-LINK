@@ -17,6 +17,8 @@ public final class Change {
         CONFLICT_UNMANAGED,
         /** A managed configuration file was changed locally and the pack ships a new version. */
         CONFLICT_MODIFIED,
+        /** A managed configuration file was changed locally; the pack's version is unchanged. */
+        CONFLICT_EDITED,
         /** An unmanaged jar ({@code oldPath}) is another copy of a mod the pack installs. */
         CONFLICT_DUPLICATE
     }

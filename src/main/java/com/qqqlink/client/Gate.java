@@ -20,6 +20,7 @@ public final class Gate {
     private static Screen deferredScreen;
     private static Runnable deferredQuickPlay;
     private static boolean announced;
+    private static boolean appliedAnnounced;
 
     private Gate() {}
 
@@ -52,6 +53,15 @@ public final class Gate {
     }
 
     private static void announce(MinecraftClient client) {
+        if (SyncController.get().takeResourcePacksChanged()) client.reloadResources();
+        Installer.Result applied = SyncController.get().appliedInGame();
+        if (applied != null && !appliedAnnounced) {
+            appliedAnnounced = true;
+            announced = true;
+            client.getToastManager().add(SystemToast.create(client, SystemToast.Type.PERIODIC_NOTIFICATION,
+                    Text.literal("QQQ-LINK"), Tr.t("toast.applied", applied.installed() + applied.removed())));
+            return;
+        }
         if (announced) return;
         announced = true;
         Installer.Result result = SyncController.get().lastResultAnyway();

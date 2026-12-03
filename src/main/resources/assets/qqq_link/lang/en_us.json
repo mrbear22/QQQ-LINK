@@ -84,5 +84,9 @@
   "qqq_link.failed.title": "Synchronization failed",
   "qqq_link.failed.body": "Nothing in your instance was changed. Files that were already downloaded and verified are kept for the next attempt.",
 
-  "qqq_link.toast.installed": "Modpack %s installed"
+  "qqq_link.toast.installed": "Modpack %s installed",
+  "qqq_link.action.restore": "Restore",
+  "qqq_link.conflict.restore": "Restore the pack's version (back mine up)",
+  "qqq_link.reason.conflict_edited": "You changed this file. Restore the pack's version, or keep yours.",
+  "qqq_link.toast.applied": "%s change(s) applied without a restart. Some mods pick up new settings at the next launch."
 }

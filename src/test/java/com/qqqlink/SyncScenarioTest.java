@@ -6,6 +6,7 @@ import com.qqqlink.core.Downloader;
 import com.qqqlink.core.ManagedState;
 import com.qqqlink.core.Stager;
 import com.qqqlink.updater.Installer;
+import com.qqqlink.sync.SyncController;
 import com.qqqlink.updater.Plan;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -138,16 +139,25 @@ class SyncScenarioTest {
 
     // 6: configuration edits by the player
     @Test
-    void configurationEditsArePreservedOrReportedAsConflicts() throws IOException {
+    void configurationEditsAreOfferedForRestoreOrKept() throws IOException {
         Sim sim = new Sim(game);
         sim.sync(v1(sim));
         sim.write("config/sodium.json", "{\"quality\":3}"); // player tuned it; the pack did not change it
         sim.write("config/lithium.properties", "a=mine"); // player tuned it; the pack changes it in v2
-        sim.write("options.txt", "lang:en_us\nfov:90"); // the game rewrote it
+        sim.write("options.txt", "lang:en_us\nfov:90"); // personal settings, rewritten by the game
 
-        assertFalse(sim.check(v1(sim)).hasChanges(), "own edits of unchanged pack configs never trigger a sync");
+        ChangeReport r = sim.check(v1(sim));
+        assertEquals(2, r.changes.size(), "the edited pack configs are offered, options.txt is not: " + r.changes);
+        for (Change edited : r.changes) {
+            assertEquals(Change.Kind.CONFLICT_EDITED, edited.kind);
+            assertEquals(Change.Resolution.REPLACE, edited.resolution, "restoring the pack's version is preselected");
+            edited.resolution = Change.Resolution.KEEP;
+        }
+        assertEquals(1, r.preserved);
+        sim.stage();
+        assertFalse(sim.check(v1(sim)).hasChanges(), "a kept edit is not asked again");
 
-        ChangeReport r = sim.check(v2(sim));
+        r = sim.check(v2(sim));
         Change conflict = r.of(Change.Category.CONFLICT).get(0);
         assertEquals("config/lithium.properties", conflict.path);
         assertEquals(Change.Kind.CONFLICT_MODIFIED, conflict.kind);
@@ -157,7 +167,57 @@ class SyncScenarioTest {
         sim.install();
         assertEquals("a=mine", sim.read("config/lithium.properties"));
         assertEquals("{\"quality\":3}", sim.read("config/sodium.json"));
+        assertEquals("lang:en_us\nfov:90", sim.read("options.txt"));
         assertFalse(sim.check(v2(sim)).hasChanges(), "a kept conflict is not asked again");
+    }
+
+    @Test
+    void restoringAnEditedConfigNeedsNoRestart() throws IOException {
+        Sim sim = new Sim(game);
+        sim.sync(v1(sim));
+        sim.write("config/sodium.json", "{\"quality\":3}");
+        sim.check(v1(sim));
+        Stager.Outcome outcome = sim.stage();
+        Plan plan = assertInstanceOf(Stager.Ready.class, outcome).plan();
+        assertFalse(SyncController.needsRestart(plan), "configs are applied while the game runs");
+        assertEquals(Installer.Status.SUCCESS, sim.install().status());
+        assertEquals("{\"quality\":1}", sim.read("config/sodium.json"));
+        assertFalse(sim.check(v1(sim)).hasChanges());
+
+        sim.check(v2(sim));
+        Plan update = assertInstanceOf(Stager.Ready.class, sim.stage()).plan();
+        assertTrue(SyncController.needsRestart(update), "mod jars are locked by the running game");
+    }
+
+    @Test
+    void personalFilesAreLeftAloneUntilThePackChangesThem() throws IOException {
+        Sim sim = new Sim(game);
+        sim.sync(v1(sim));
+        sim.write("options.txt", "lang:en_us");
+        sim.write("config/xaero/minimap/client.cfg", "mine");
+        assertFalse(sim.check(v1(sim)).hasChanges(), "personal settings never trigger a sync");
+
+        TestPack v3 = v1(sim).override("options.txt", "lang:uk_ua\nguiScale:2");
+        ChangeReport r = sim.check(v3);
+        Change c = r.changes.get(0);
+        assertEquals(1, r.changes.size());
+        assertEquals(Change.Kind.CONFLICT_MODIFIED, c.kind);
+        assertEquals(Change.Resolution.KEEP, c.resolution, "keeping personal settings is preselected");
+        sim.stage();
+        assertFalse(sim.check(v3).hasChanges());
+        assertEquals("lang:en_us", sim.read("options.txt"));
+    }
+
+    @Test
+    void playerIgnoreListIsHonoured() throws IOException {
+        Sim sim = new Sim(game);
+        sim.sync(v1(sim));
+        sim.write(".qqq-link/ignore.txt", "# my tweaks\nconfig/sodium.json\n");
+        sim.write("config/sodium.json", "{\"quality\":3}");
+        assertFalse(sim.check(v1(sim)).hasChanges());
+        assertTrue(new com.qqqlink.core.PersonalFiles(java.util.List.of("config/xaero/", "shaders/*.txt"))
+                .matches("config/xaero/minimap/client.cfg"));
+        assertFalse(new com.qqqlink.core.PersonalFiles(java.util.List.of("shaders/*.txt")).matches("shaders/a/b.txt"));
     }
 
     // 7: personal mods, shader packs, saves, screenshots are never touched
@@ -186,17 +246,19 @@ class SyncScenarioTest {
     @Test
     void conflictingUnmanagedFiles() throws IOException {
         Sim sim = new Sim(game);
-        sim.write("options.txt", "lang:en_us");
+        sim.write("options.txt", "lang:en_us"); // personal settings: never a conflict
+        sim.write("config/lithium.properties", "a=9");
         sim.write("config/sodium.json", "{\"quality\":9}");
         ChangeReport r = sim.check(v1(sim));
         List<Change> conflicts = r.of(Change.Category.CONFLICT);
         assertEquals(2, conflicts.size());
         assertTrue(conflicts.stream().allMatch(c -> c.kind == Change.Kind.CONFLICT_UNMANAGED));
-        Change options = conflicts.stream().filter(c -> c.path.equals("options.txt")).findFirst().orElseThrow();
-        options.resolution = Change.Resolution.KEEP;
+        Change lithium = conflicts.stream().filter(c -> c.path.equals("config/lithium.properties")).findFirst().orElseThrow();
+        lithium.resolution = Change.Resolution.KEEP;
         sim.stage();
         Installer.Result result = sim.install();
-        assertEquals("lang:en_us", sim.read("options.txt"), "kept file is untouched");
+        assertEquals("a=9", sim.read("config/lithium.properties"), "kept file is untouched");
+        assertEquals("lang:en_us", sim.read("options.txt"), "personal file is untouched");
         assertEquals("{\"quality\":1}", sim.read("config/sodium.json"), "replaced file has the pack's content");
         assertEquals("{\"quality\":9}", Files.readString(Path.of(result.backupDir()).resolve("config/sodium.json")), "and the player's file is backed up");
         assertFalse(sim.check(v1(sim)).hasChanges());
@@ -394,9 +456,15 @@ class SyncScenarioTest {
     void repeatedLaunchesDoNotResync() throws IOException {
         Sim sim = new Sim(game);
         sim.sync(v1(sim));
+        // A mod that rewrites its config on start: offered once, then kept.
+        sim.write("config/sodium.json", "{\"quality\":1, \"rewritten\": -1}");
+        ChangeReport first = sim.check(v1(sim));
+        assertEquals(1, first.changes.size());
+        first.changes.get(0).resolution = Change.Resolution.KEEP;
+        assertInstanceOf(Stager.AppliedWithoutRestart.class, sim.stage());
         for (int launch = 0; launch < 3; launch++) {
-            // mods commonly rewrite their configs on start
             sim.write("config/sodium.json", "{\"quality\":1, \"rewritten\": " + launch + "}");
+            sim.write("options.txt", "lang:uk_ua\nlaunch:" + launch); // the game rewrites its options
             ChangeReport r = sim.check(v1(sim));
             assertFalse(r.hasChanges(), "launch " + launch + ": " + r.changes);
             assertInstanceOf(Stager.AppliedWithoutRestart.class, sim.stage());

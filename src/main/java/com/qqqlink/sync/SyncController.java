@@ -12,6 +12,7 @@ import com.qqqlink.core.PackIndex;
 import com.qqqlink.core.Stager;
 import com.qqqlink.updater.Installer;
 import com.qqqlink.updater.Layout;
+import com.qqqlink.updater.Plan;
 import com.qqqlink.updater.Updater;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
@@ -68,6 +69,8 @@ public final class SyncController {
     private volatile StagingProgress progress;
     private volatile boolean cancelRequested;
     private volatile boolean started;
+    private volatile Installer.Result appliedInGame;
+    private volatile boolean resourcePacksChanged;
 
     private Layout layout;
     private ManagedState state;
@@ -198,6 +201,8 @@ public final class SyncController {
                 } else if (outcome instanceof Stager.AppliedWithoutRestart) {
                     state = ManagedState.load(layout.managedFile);
                     phase = Phase.PASSED;
+                } else if (outcome instanceof Stager.Ready ready && !needsRestart(ready.plan())) {
+                    applyInGame(ready.plan(), p);
                 } else {
                     state.attempts.merge(r.pack.archiveSha256(), 1, Integer::sum);
                     state.pendingPackSha256 = r.pack.archiveSha256();
@@ -214,6 +219,34 @@ public final class SyncController {
                 phase = Phase.STAGE_FAILED;
             }
         });
+    }
+
+    /**
+     * Only mod jars are held open by the running game. A plan that touches nothing in {@code mods/}
+     * (configs, resource and shader packs, options) is applied right away, without a restart.
+     */
+    public static boolean needsRestart(Plan plan) {
+        for (Plan.Op op : plan.ops) {
+            if (op.dest().toLowerCase(java.util.Locale.ROOT).startsWith("mods/")) return true;
+        }
+        return false;
+    }
+
+    private void applyInGame(Plan plan, StagingProgress p) throws IOException {
+        QqqLink.LOG.info("No mod jars change: applying {} operation(s) without a restart", plan.ops.size());
+        p.phase(Stager.Phase.PLANNING);
+        Installer.Result result = new Installer(layout, (message, done, total) -> QqqLink.LOG.debug(message)).run();
+        Files.move(layout.resultFile, layout.lastResultFile, StandardCopyOption.REPLACE_EXISTING);
+        QqqLink.LOG.info("In-game installation: {} — {}", result.status(), result.message());
+        if (result.status() != Installer.Status.SUCCESS) {
+            // A clean rollback leaves no journal: drop the prepared manifest so the next check starts fresh.
+            if (!Files.exists(layout.journalFile)) Files.deleteIfExists(layout.managedNextFile);
+            throw new IOException(result.message());
+        }
+        state = ManagedState.load(layout.managedFile);
+        resourcePacksChanged = plan.ops.stream().anyMatch(op -> op.dest().startsWith("resourcepacks/"));
+        appliedInGame = result;
+        phase = Phase.PASSED;
     }
 
     private static void mergeConflicts(ChangeReport r, List<Change> conflicts) {
@@ -274,6 +307,16 @@ public final class SyncController {
     public Installer.Result previousResult() { return showPreviousResult ? previousResult : null; }
 
     public Installer.Result lastResultAnyway() { return previousResult; }
+
+    /** The result of changes applied during this session without a restart, or null. */
+    public Installer.Result appliedInGame() { return appliedInGame; }
+
+    /** True once after in-game changes touched resource packs (the caller reloads resources). */
+    public boolean takeResourcePacksChanged() {
+        boolean b = resourcePacksChanged;
+        resourcePacksChanged = false;
+        return b;
+    }
 
     public boolean escapeAllowed() { return escapeAllowed; }
 
