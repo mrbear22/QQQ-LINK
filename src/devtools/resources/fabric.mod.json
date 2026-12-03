@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "qqq_link_devtools",
+  "version": "1.0.0",
+  "name": "QQQ-LINK devtools (development only)",
+  "environment": "client",
+  "mixins": ["qqq_link_devtools.mixins.json"],
+  "depends": { "qqq_link": "*" }
+}

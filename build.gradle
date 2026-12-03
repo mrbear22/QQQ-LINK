@@ -8,6 +8,29 @@ base { archivesName = project.archives_base_name }
 
 repositories { mavenCentral() }
 
+// Development-only helper mod (screenshots / automated click-through). Never packaged.
+sourceSets {
+    devtools {
+        compileClasspath += main.compileClasspath + main.output
+        runtimeClasspath += main.runtimeClasspath + main.output
+    }
+}
+
+loom {
+    mods {
+        qqq_link { sourceSet sourceSets.main }
+        qqq_link_devtools { sourceSet sourceSets.devtools }
+    }
+    runs {
+        devClient {
+            client()
+            name 'Dev Client (QQQ-LINK autoplay)'
+            source sourceSets.devtools
+            vmArg '-Dqqqlink.dev.autoplay=true'
+        }
+    }
+}
+
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
@@ -35,3 +58,23 @@ test {
     useJUnitPlatform()
     testLogging { events 'passed', 'skipped', 'failed'; exceptionFormat 'full' }
 }
+
+// Production-mode client (real intermediary jars, like a launcher) for end-to-end tests:
+//   ./gradlew prodClient   -> runs the instance in run/ with QQQ-LINK and the devtools helper
+def devtoolsJar = tasks.register('devtoolsJar', Jar) {
+    from sourceSets.devtools.output
+    archiveClassifier = 'devtools-dev'
+    destinationDirectory = layout.buildDirectory.dir('devlibs')
+}
+def remapDevtoolsJar = tasks.register('remapDevtoolsJar', net.fabricmc.loom.task.RemapJarTask) {
+    inputFile = devtoolsJar.flatMap { it.archiveFile }
+    archiveClassifier = 'devtools'
+    destinationDirectory = layout.buildDirectory.dir('devlibs')
+    addNestedDependencies = false
+}
+tasks.register('prodClient', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+    mods.from(tasks.named('remapJar'), remapDevtoolsJar)
+    runDir = file('run')
+    jvmArgs.addAll('-Xmx4G', '-Dqqqlink.dev.autoplay=true', '-Dqqqlink.dev.quitAfterPass=true')
+}
+

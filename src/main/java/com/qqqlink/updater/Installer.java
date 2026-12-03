@@ -118,6 +118,10 @@ public final class Installer {
         int total = installs.size() + displaced.size();
         int done = 0;
 
+        // Identical files share one staged copy: every use but the last one copies it.
+        java.util.Map<String, Integer> usesLeft = new java.util.HashMap<>();
+        for (Plan.Install i : installs) usesLeft.merge(i.stagedName(), 1, Integer::sum);
+
         // 1. Verify every staged file before touching the instance.
         for (Plan.Install i : installs) {
             Path staged = layout.staged(i.stagedName());
@@ -149,10 +153,17 @@ public final class Installer {
                 // 3. Move the verified files into place.
                 for (Plan.Install i : installs) {
                     listener.progress("Installing " + i.dest(), done++, total);
-                    journal(journal, "PLACE\t" + i.dest() + "\t" + i.stagedName());
                     Path target = layout.game(i.dest());
-                    Files.createDirectories(target.getParent());
-                    move(layout.staged(i.stagedName()), target);
+                    boolean shared = usesLeft.merge(i.stagedName(), -1, Integer::sum) > 0;
+                    if (shared) {
+                        journal(journal, "COPY\t" + i.dest() + "\t" + i.stagedName());
+                        Files.createDirectories(target.getParent());
+                        Files.copy(layout.staged(i.stagedName()), target);
+                    } else {
+                        journal(journal, "PLACE\t" + i.dest() + "\t" + i.stagedName());
+                        Files.createDirectories(target.getParent());
+                        move(layout.staged(i.stagedName()), target);
+                    }
                 }
                 journal(journal, "COMMIT");
             } catch (IOException | RuntimeException e) {
@@ -205,6 +216,9 @@ public final class Installer {
                             Files.createDirectories(staged.getParent());
                             move(dest, staged);
                         }
+                    }
+                    case "COPY" -> {
+                        Files.deleteIfExists(layout.game(SafePaths.requireSafe(f[1], layout.gameDir)));
                     }
                     case "BACKUP" -> {
                         Path dest = layout.game(SafePaths.requireSafe(f[1], layout.gameDir));

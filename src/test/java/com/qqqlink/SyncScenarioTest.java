@@ -364,6 +364,31 @@ class SyncScenarioTest {
         assertFalse(Files.exists(sim.layout.journalFile));
     }
 
+    // Regression (found in-game): two pack files with identical content share one staged file.
+    @Test
+    void identicalFilesAtSeveralPaths() throws IOException {
+        Sim sim = new Sim(game);
+        TestPack pack = v1(sim).override("config/a/same.json", "{}").override("config/b/same.json", "{}")
+                .override("config/c/same.json", "{}");
+        sim.sync(pack);
+        assertEquals("{}", sim.read("config/a/same.json"));
+        assertEquals("{}", sim.read("config/c/same.json"));
+    }
+
+    // Rollback also removes copies of shared staged files.
+    @Test
+    void rollbackRemovesCopiedFiles() throws IOException {
+        Sim sim = new Sim(game);
+        TestPack pack = v1(sim).override("config/a/same.json", "{}").override("config/b/same.json", "{}");
+        sim.check(pack);
+        sim.stage();
+        Files.createDirectories(sim.layout.game("config/client.toml/blocker")); // the last install fails, after the copies
+        assertEquals(Installer.Status.FAILED, sim.install().status());
+        assertFalse(sim.exists("config/a/same.json"));
+        assertFalse(sim.exists("config/b/same.json"));
+        assertFalse(sim.exists("mods/sodium-fabric-0.5.0.jar"));
+    }
+
     // 14 + 15: already synchronized, repeated launches never ask again (no loops)
     @Test
     void repeatedLaunchesDoNotResync() throws IOException {

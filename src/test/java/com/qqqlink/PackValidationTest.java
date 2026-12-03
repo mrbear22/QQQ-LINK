@@ -149,6 +149,7 @@ class PackValidationTest {
         assertEquals("1.1.0-beta.53+1.21.1", g.version());
         assertEquals("appleskin", ModMeta.guessFromFileName("appleskin-fabric-mc1.21-3.0.6.jar").stem());
         assertEquals(ModMeta.guessFromFileName("sodium-fabric-0.5.0.jar").stem(), ModMeta.guessFromFileName("sodium-fabric-0.6.0+mc1.21.1.jar").stem());
+        assertEquals("Fabric api", ModMeta.guessFromFileName("fabric-api-0.116.18+1.21.1.jar").name());
         assertTrue(PackFile.isConfigLike("options.txt"));
         assertFalse(PackFile.isConfigLike("shaderpacks/x.zip"));
     }

@@ -43,6 +43,7 @@ public final class SyncScreen extends QqqScreen {
     private Change.Category filter;
     private final Set<Change> expanded = Collections.newSetFromMap(new IdentityHashMap<>());
     private final Map<Change, Float> expandAnim = new IdentityHashMap<>();
+    private final Map<Change, CachedLines> detailCache = new IdentityHashMap<>();
     private final List<Hit> hits = new ArrayList<>();
     private List<Row> rows = List.of();
     private ChangeReport rowsFor;
@@ -132,6 +133,11 @@ public final class SyncScreen extends QqqScreen {
         // Banners
         for (Map.Entry<Integer, Text> banner : banners()) {
             List<OrderedText> lines = textRenderer.wrapLines(banner.getValue(), w - 16);
+            if (lines.size() > 3) {
+                // Long messages (paths in exceptions) are cut; the full text is in the game log.
+                lines = new ArrayList<>(lines.subList(0, 3));
+                lines.set(2, Text.literal(textRenderer.trimToWidth(orderedToString(lines.get(2)), w - 28) + "…").asOrderedText());
+            }
             int h = lines.size() * 10 + 6;
             ctx.fill(x, y, x + w, y + h, Theme.withAlpha(banner.getKey(), 0x26));
             ctx.fill(x, y, x + 2, y + h, banner.getKey());
@@ -229,6 +235,15 @@ public final class SyncScreen extends QqqScreen {
         return list;
     }
 
+    private static String orderedToString(OrderedText text) {
+        StringBuilder sb = new StringBuilder();
+        text.accept((index, style, codePoint) -> {
+            sb.appendCodePoint(codePoint);
+            return true;
+        });
+        return sb.toString();
+    }
+
     private void rebuildRowsIfNeeded(ChangeReport report) {
         if (rowsFor == report && rowsChangeCount == report.changes.size()) return;
         rowsFor = report;
@@ -258,8 +273,23 @@ public final class SyncScreen extends QqqScreen {
     }
 
     private int expandedExtra(Change c) {
-        return details(c).size() * DETAIL_LINE_H + (c.isConflict() ? 20 : 0) + 6;
+        return wrappedDetails(c).size() * DETAIL_LINE_H + (c.isConflict() ? 20 : 0) + 6;
     }
+
+    /** Detail lines wrapped to the row width (cached per change and width). */
+    private List<OrderedText> wrappedDetails(Change c) {
+        int width = Math.max(60, listW - 2 - 6 - 34 - 8 - 6);
+        CachedLines cached = detailCache.get(c);
+        if (cached == null || cached.width != width) {
+            List<OrderedText> lines = new ArrayList<>();
+            for (Text t : details(c)) lines.addAll(textRenderer.wrapLines(t, width));
+            cached = new CachedLines(width, lines);
+            detailCache.put(c, cached);
+        }
+        return cached.lines;
+    }
+
+    private record CachedLines(int width, List<OrderedText> lines) {}
 
     private void drawHeaderRow(DrawContext ctx, Row r, int y) {
         int color = Theme.color(r.category);
@@ -304,9 +334,9 @@ public final class SyncScreen extends QqqScreen {
 
         if (h > ROW_H) {
             int dy = y + ROW_H;
-            for (Text line : details(c)) {
+            for (OrderedText line : wrappedDetails(c)) {
                 if (dy + DETAIL_LINE_H > y + h) break;
-                ctx.drawText(textRenderer, textRenderer.trimToWidth(line, x1 - nameX - 8).getString(), nameX, dy, Theme.TEXT_DIM, false);
+                ctx.drawText(textRenderer, line, nameX, dy, Theme.TEXT_DIM, false);
                 dy += DETAIL_LINE_H;
             }
             if (c.isConflict() && dy + 18 <= y + h) {

@@ -53,6 +53,23 @@ Requires JDK 25 to run Gradle (Fabric Loom 1.19) and JDK 21 for compilation (fou
 ./gradlew build
 ```
 
+Running Gradle on this kind of Windows setup may need `-Djdk.net.unixdomain.tmpdir=C:/tmp/uds` (in `JAVA_TOOL_OPTIONS`
+and `org.gradle.jvmargs`) if the daemon fails with "Unable to establish loopback connection".
+
 The mod jar is written to `build/libs/qqq-link-<version>.jar`. `./gradlew test` runs the synchronization scenario
 tests (fresh instance, updates, removals, configs, conflicts, interrupted/corrupted downloads, failed and interrupted
 installations, repeated launches).
+
+### End-to-end testing in the real game
+
+`src/devtools` is a development-only helper mod (never part of the release jar). It saves screenshots of every
+QQQ-LINK screen to `run/screenshots` and, with `-Dqqqlink.dev.autoplay=true`, clicks through the review and confirms.
+
+- `./gradlew runDevClient` runs it in the development environment.
+- `./gradlew prodClient` runs the instance in `run/` in **production mode** (real remapped jars, like a launcher), with
+  QQQ-LINK, the helper, and every mod the pack installed. Use this to test the real update cycle, including Windows
+  file locks on loaded mod jars.
+
+Note: the development environment cannot load the pack's mods (runtime remapping of Fabric API fails), so only the
+first sync works there. Use `prodClient` for the full cycle.
+

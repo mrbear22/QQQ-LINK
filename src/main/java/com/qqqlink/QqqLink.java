@@ -1,12 +1,12 @@
 package com.qqqlink;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 /** Project-wide constants. */
 public final class QqqLink {
     public static final String MOD_ID = "qqq_link";
-    public static final Logger LOG = LoggerFactory.getLogger("QQQ-LINK");
+    public static final Logger LOG = LogManager.getLogger("QQQ-LINK");
 
     /**
      * The one and only source of the official QQQ Craft modpack. Downloaded directly; no GitHub API,

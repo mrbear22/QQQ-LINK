@@ -65,7 +65,8 @@ public record ModMeta(String id, String name, String version, List<String> provi
             if (!t.isEmpty() && (Character.isDigit(t.charAt(0)) || (t.length() > 1 && (t.charAt(0) == 'v' || t.charAt(0) == 'V') && Character.isDigit(t.charAt(1)))
                     || t.toLowerCase(Locale.ROOT).startsWith("mc1"))) break;
             String lower = t.toLowerCase(Locale.ROOT);
-            if (lower.equals("fabric") || lower.equals("quilt") || lower.equals("forge") || lower.equals("neoforge") || lower.isEmpty()) continue;
+            boolean loaderToken = lower.equals("fabric") || lower.equals("quilt") || lower.equals("forge") || lower.equals("neoforge");
+            if (lower.isEmpty() || (loaderToken && i > 0)) continue;
             nameTokens.add(t);
         }
         StringBuilder version = new StringBuilder();
