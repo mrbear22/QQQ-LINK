@@ -33,6 +33,8 @@ import java.util.Set;
  *   <li>Managed, no longer in the pack: REMOVED (edited configs are released and kept instead).</li>
  * </ul>
  * Files QQQ-LINK never installed are never removed without a conflict decision by the player.
+ * options.txt is merged: the pack only adds the keys the player's file lacks. Mods of the player's
+ * that the server would refuse (not in the pack, not in its {@code client_allowed}) are offered for removal.
  */
 public final class Differ {
     private final LocalFiles local;
@@ -90,6 +92,24 @@ public final class Differ {
                 adopted.put(p, entryFor(t, managed));
                 continue;
             }
+            if (onDisk != null && p.equals(OptionsMerge.FILE) && pack.options() != null) {
+                // The player's own settings and keys stay; only keys the file lacks are added from the pack.
+                String current;
+                try {
+                    current = local.readString(p);
+                } catch (java.nio.charset.CharacterCodingException e) {
+                    preserved++; // written by another program in another encoding: not ours to rewrite
+                    continue;
+                }
+                String merged = OptionsMerge.merge(current, pack.options());
+                if (merged.equals(current)) {
+                    preserved++;
+                } else {
+                    changes.add(change(Change.Category.CONFIGURATION, Change.Kind.MERGE, p, null,
+                            PackFile.generated(p, merged.getBytes(java.nio.charset.StandardCharsets.UTF_8))));
+                }
+                continue;
+            }
             if (onDisk == null) {
                 String old = t.projectId() != null ? orphanByProject.get(t.projectId()) : null;
                 if (old == null && t.isModJar()) old = orphanByStem.get(stemOf(p));
@@ -103,10 +123,10 @@ public final class Differ {
                     if (dup == null && managed != null && managed.modId != null) dup = unmanagedJarByModId.get(managed.modId);
                 }
                 if (dup != null && !consumed.contains(dup)) {
+                    consumed.add(dup);
                     if (kept) {
                         preserved++;
                     } else {
-                        consumed.add(dup);
                         changes.add(change(Change.Category.CONFLICT, Change.Kind.CONFLICT_DUPLICATE, p, dup, t));
                     }
                     continue;
@@ -133,6 +153,20 @@ public final class Differ {
                 preserved++;
             } else {
                 changes.add(change(Change.Category.CONFLICT, Change.Kind.CONFLICT_UNMANAGED, p, null, t));
+            }
+        }
+
+        if (pack.allowedMods() != null) {
+            for (String jar : listModJars()) {
+                if (targets.containsKey(jar) || state.files.containsKey(jar) || consumed.contains(jar)) continue;
+                ModMeta meta = local.modMeta(jar);
+                if (meta == null || !meta.onBothSides() || pack.allowedMods().contains(meta.id())) continue; // the server checks the main id only
+                ManagedState.Decision decision = state.decisions.get(jar);
+                if (decision != null && decision.keep && decision.targetSha512.equals(local.sha512(jar))) {
+                    preserved++;
+                    continue;
+                }
+                changes.add(new Change(Change.Category.CONFLICT, Change.Kind.CONFLICT_EXTRA, jar, jar, null, meta.name(), meta.version(), null));
             }
         }
 

@@ -201,11 +201,11 @@ class SyncScenarioTest {
         ChangeReport r = sim.check(v3);
         Change c = r.changes.get(0);
         assertEquals(1, r.changes.size());
-        assertEquals(Change.Kind.CONFLICT_MODIFIED, c.kind);
-        assertEquals(Change.Resolution.KEEP, c.resolution, "keeping personal settings is preselected");
+        assertEquals(Change.Kind.MERGE, c.kind, "options.txt only gets the keys it lacks");
         sim.stage();
+        sim.install();
         assertFalse(sim.check(v3).hasChanges());
-        assertEquals("lang:en_us", sim.read("options.txt"));
+        assertEquals("lang:en_us\nguiScale:2\n", sim.read("options.txt"));
     }
 
     @Test
