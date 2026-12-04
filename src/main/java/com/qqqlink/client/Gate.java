@@ -6,6 +6,7 @@ import com.qqqlink.client.ui.Tr;
 import com.qqqlink.sync.SyncController;
 import com.qqqlink.updater.Installer;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.DisconnectedScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.client.toast.SystemToast;
@@ -27,6 +28,7 @@ public final class Gate {
     /** Called for every {@code MinecraftClient.setScreen}; returns the screen to actually show. */
     public static Screen intercept(MinecraftClient client, Screen requested) {
         if (requested instanceof QqqScreen) return requested;
+        if (requested instanceof DisconnectedScreen) SyncController.get().recheck();
         if (SyncController.get().isPassed()) return requested;
         Screen wanted = requested == null && client.world == null ? new TitleScreen(true) : requested;
         if (wanted != null) deferredScreen = wanted;
