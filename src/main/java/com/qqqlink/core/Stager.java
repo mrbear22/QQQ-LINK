@@ -92,6 +92,7 @@ public final class Stager {
         }
         List<PackFile> downloads = needed.stream().filter(f -> f.source() == PackFile.Source.DOWNLOAD).toList();
         List<PackFile> overrides = needed.stream().filter(f -> f.source() == PackFile.Source.OVERRIDE).toList();
+        List<PackFile> generated = needed.stream().filter(f -> f.source() == PackFile.Source.GENERATED).toList();
 
         listener.totals(needed.size(), needed.stream().mapToLong(PackFile::size).sum());
         listener.phase(Phase.DOWNLOADING);
@@ -99,6 +100,7 @@ public final class Stager {
 
         listener.phase(Phase.EXTRACTING);
         extractOverrides(overrides, listener, cancelled);
+        writeGenerated(generated, listener);
 
         listener.phase(Phase.CHECKING);
         List<Change> duplicates = findDuplicates(report);
@@ -222,6 +224,18 @@ public final class Stager {
         }
     }
 
+    private void writeGenerated(List<PackFile> files, Listener listener) throws IOException {
+        for (PackFile f : files) {
+            listener.fileStarted(f.path(), f.size());
+            Path dest = layout.staged(stagedName(f));
+            Path part = dest.resolveSibling(dest.getFileName() + ".part");
+            Files.write(part, f.content());
+            Files.move(part, dest, StandardCopyOption.REPLACE_EXISTING);
+            listener.fileProgress(f.path(), f.size());
+            listener.fileFinished(f.path());
+        }
+    }
+
     /**
      * Exact duplicate check with real mod ids: after the plan, no two jars in mods/ may provide the
      * same mod. Jars the pack installs win only if the player agrees.
@@ -235,7 +249,7 @@ public final class Stager {
         for (Change c : report.changes) {
             if (c.target != null && !c.installsTarget()) notInstalled.add(c.path);
             if (c.removesOldPath()) leaving.add(c.oldPath);
-            if (c.oldPath != null) resolvedOld.add(c.oldPath);
+            if (c.oldPath != null && (c.kind != Change.Kind.CONFLICT_EXTRA || c.removesOldPath())) resolvedOld.add(c.oldPath);
             if (c.kind == Change.Kind.REMOVE) leaving.add(c.path);
         }
         for (PackFile t : report.pack.all()) {
@@ -302,7 +316,9 @@ public final class Stager {
                 next.decisions.remove(c.path);
                 next.hashCache.remove(c.path);
             } else if (c.isConflict() && c.resolution == Change.Resolution.KEEP) {
-                next.decisions.put(c.path, new ManagedState.Decision(c.target.sha512()));
+                // A kept mod the server refuses is not asked about again until the jar changes.
+                String kept = c.kind == Change.Kind.CONFLICT_EXTRA ? local.sha512(c.path) : c.target.sha512();
+                next.decisions.put(c.path, new ManagedState.Decision(kept));
             }
             if (c.removesOldPath()) {
                 next.files.remove(c.oldPath);
@@ -314,7 +330,7 @@ public final class Stager {
             }
         }
         report.forgotten.forEach(next.files::remove);
-        next.decisions.keySet().removeIf(p -> !report.pack.files().containsKey(p));
+        next.decisions.keySet().removeIf(p -> !report.pack.files().containsKey(p) && !(PackFile.isModJar(p) && local.exists(p)));
         return next;
     }
 

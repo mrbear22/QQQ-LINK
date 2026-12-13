@@ -50,6 +50,8 @@
   "qqq_link.action.conflict_keep": "Залишити мій",
   "qqq_link.conflict.replace": "Взяти файл модпаку (мій — у резервну копію)",
   "qqq_link.conflict.keep": "Залишити мій",
+  "qqq_link.conflict.remove": "Прибрати (у резервну копію)",
+  "qqq_link.action.merge": "Доповнити",
 
   "qqq_link.detail.path": "Файл: %s",
   "qqq_link.detail.replaces": "Замінює: %s",
@@ -57,6 +59,7 @@
   "qqq_link.detail.size": "Розмір: %s · Джерело: %s",
   "qqq_link.detail.source.cdn": "Modrinth CDN",
   "qqq_link.detail.source.archive": "архів модпаку",
+  "qqq_link.detail.source.generated": "ваш файл і нові налаштування модпаку",
   "qqq_link.detail.hash": "SHA-512: %s",
   "qqq_link.reason.install": "Цього файлу ще немає у збірці.",
   "qqq_link.reason.replace": "Раніше встановлено QQQ-LINK; у модпаку тепер інша версія. Старий файл буде збережено в резервній копії.",
@@ -66,6 +69,9 @@
   "qqq_link.reason.conflict_modified": "Ви змінили цей файл, а модпак тепер містить його нову версію.",
   "qqq_link.reason.conflict_duplicate": "У вас є інша копія цього мода. Дві копії одного мода не дадуть Fabric запуститися.",
   "qqq_link.reason.conflict_choice": "Якщо залишити свій файл, QQQ-LINK не чіпатиме його, доки модпак знову не змінить цей файл.",
+  "qqq_link.reason.merge": "У модпаку є налаштування, яких у вас ще немає (наприклад, клавіші нових модів). Їх буде додано, а ваші налаштування й клавіші залишаться як є.",
+  "qqq_link.reason.conflict_extra": "Цього мода немає в модпаку, і сервер з ним не пустить: на вході збірка має збігатися з серверною.",
+  "qqq_link.reason.conflict_extra_choice": "Якщо залишити мод, QQQ-LINK більше не питатиме про нього, доки файл не зміниться, але на сервер з ним не зайти.",
 
   "qqq_link.progress.phase.downloading": "Завантаження файлів",
   "qqq_link.progress.phase.extracting": "Розпакування файлів модпаку",

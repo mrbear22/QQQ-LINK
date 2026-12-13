@@ -43,6 +43,11 @@ public final class MrpackReader {
     static final long MAX_ENTRY_BYTES = 1L << 30;
     static final long MAX_TOTAL_BYTES = 4L << 30;
     static final int MAX_ENTRIES = 50_000;
+    /** Pack metadata of QQQ Craft: pack version and the mods the server accepts on top of the pack. */
+    public static final String PACK_INFO = "config/qqq-pack.json";
+    /** Overrides QQQ-LINK reads itself, not only installs. */
+    private static final Set<String> KEPT = Set.of(OptionsMerge.FILE, PACK_INFO);
+    private static final long MAX_KEPT_BYTES = 4L << 20;
 
     private MrpackReader() {}
 
@@ -134,16 +139,39 @@ public final class MrpackReader {
 
             // overrides first, then client-overrides on top; server-overrides are never used.
             long[] total = {0};
-            readOverrides(zip, "overrides/", gameDir, files, total);
-            readOverrides(zip, "client-overrides/", gameDir, files, total);
+            Map<String, byte[]> kept = new java.util.HashMap<>();
+            readOverrides(zip, "overrides/", gameDir, files, total, kept);
+            readOverrides(zip, "client-overrides/", gameDir, files, total, kept);
+            String options = kept.containsKey(OptionsMerge.FILE) ? new String(kept.get(OptionsMerge.FILE), StandardCharsets.UTF_8) : null;
 
-            return new PackIndex(name, versionId, summary, Map.copyOf(deps), files, skipped, archiveSha256);
+            return new PackIndex(name, versionId, summary, Map.copyOf(deps), files, skipped, archiveSha256, options, allowedMods(kept.get(PACK_INFO)));
         } catch (ZipException e) {
             throw new InvalidPackException("The downloaded file is not a valid .mrpack archive: " + e.getMessage(), e);
         }
     }
 
-    private static void readOverrides(ZipFile zip, String prefix, Path gameDir, Map<String, PackFile> files, long[] total) throws IOException {
+    /**
+     * Mods the server accepts on top of the pack: {@code client_allowed} and {@code server_only} from the
+     * pack's config/qqq-pack.json; null when the list is missing or unreadable.
+     */
+    private static Set<String> allowedMods(byte[] packInfo) {
+        if (packInfo == null) return null;
+        try {
+            JsonObject info = JsonParser.parseString(new String(packInfo, StandardCharsets.UTF_8)).getAsJsonObject();
+            JsonElement list = info.get("client_allowed");
+            if (list == null || !list.isJsonArray()) return null;
+            Set<String> ids = new java.util.HashSet<>();
+            for (JsonElement id : list.getAsJsonArray()) ids.add(id.getAsString());
+            JsonElement serverOnly = info.get("server_only");
+            if (serverOnly != null && serverOnly.isJsonArray()) for (JsonElement id : serverOnly.getAsJsonArray()) ids.add(id.getAsString());
+            return Set.copyOf(ids);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static void readOverrides(ZipFile zip, String prefix, Path gameDir, Map<String, PackFile> files, long[] total,
+                                      Map<String, byte[]> kept) throws IOException {
         Enumeration<? extends ZipEntry> entries = zip.entries();
         while (entries.hasMoreElements()) {
             ZipEntry entry = entries.nextElement();
@@ -158,10 +186,12 @@ public final class MrpackReader {
             MessageDigest s1 = Hashes.sha1();
             MessageDigest s512 = Hashes.sha512();
             long size = 0;
-            try (InputStream in = new LimitedInputStream(zip.getInputStream(entry), MAX_ENTRY_BYTES)) {
+            java.io.ByteArrayOutputStream copy = KEPT.contains(path) ? new java.io.ByteArrayOutputStream() : null;
+            try (InputStream in = new LimitedInputStream(zip.getInputStream(entry), copy != null ? MAX_KEPT_BYTES : MAX_ENTRY_BYTES)) {
                 byte[] buf = new byte[1 << 16];
                 int n;
                 while ((n = in.read(buf)) > 0) {
+                    if (copy != null) copy.write(buf, 0, n);
                     s1.update(buf, 0, n);
                     s512.update(buf, 0, n);
                     size += n;
@@ -171,6 +201,7 @@ public final class MrpackReader {
             }
             files.put(path, new PackFile(path, Hashes.hex(s1.digest()), Hashes.hex(s512.digest()), size, List.of(),
                     PackFile.Source.OVERRIDE, name, false));
+            if (copy != null) kept.put(path, copy.toByteArray());
         }
     }
 

@@ -15,7 +15,13 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /** Identity of a Fabric mod jar, read from its {@code fabric.mod.json}. */
-public record ModMeta(String id, String name, String version, List<String> provides) {
+public record ModMeta(String id, String name, String version, List<String> provides, String environment) {
+
+    /** Loaded on both sides ({@code "*"}), so the server's mod check counts it; client- and server-only mods are skipped there. */
+    public boolean onBothSides() {
+        return environment == null || environment.equals("*");
+    }
+
 
     /** Returns null when the file is not a readable Fabric mod. Never throws. */
     public static ModMeta read(Path jar) {
@@ -31,7 +37,7 @@ public record ModMeta(String id, String name, String version, List<String> provi
                     for (JsonElement p : o.getAsJsonArray("provides")) if (p.isJsonPrimitive()) provides.add(p.getAsString());
                 }
                 String name = str(o, "name");
-                return new ModMeta(id, name == null ? id : name, str(o, "version"), List.copyOf(provides));
+                return new ModMeta(id, name == null ? id : name, str(o, "version"), List.copyOf(provides), str(o, "environment"));
             }
         } catch (Exception ex) {
             return null;

@@ -154,6 +154,22 @@ public final class TestPack {
         return modJar(id, version, "");
     }
 
+    /** A mod jar with an {@code environment} ("*", "client" or "server"). */
+    public static byte[] modJarFor(String id, String version, String environment) {
+        try {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+                zip.putNextEntry(new ZipEntry("fabric.mod.json"));
+                String json = "{\"schemaVersion\":1,\"id\":\"" + id + "\",\"version\":\"" + version + "\",\"environment\":\"" + environment + "\"}";
+                zip.write(json.getBytes(StandardCharsets.UTF_8));
+                zip.closeEntry();
+            }
+            return bytes.toByteArray();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     public static byte[] modJar(String id, String version, String salt) {
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();

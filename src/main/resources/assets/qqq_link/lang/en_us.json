@@ -50,6 +50,8 @@
   "qqq_link.action.conflict_keep": "Keep mine",
   "qqq_link.conflict.replace": "Use the pack's file (back mine up)",
   "qqq_link.conflict.keep": "Keep mine",
+  "qqq_link.conflict.remove": "Remove (to the backup)",
+  "qqq_link.action.merge": "Add missing",
 
   "qqq_link.detail.path": "File: %s",
   "qqq_link.detail.replaces": "Replaces: %s",
@@ -57,6 +59,7 @@
   "qqq_link.detail.size": "Size: %s · Source: %s",
   "qqq_link.detail.source.cdn": "Modrinth CDN",
   "qqq_link.detail.source.archive": "modpack archive",
+  "qqq_link.detail.source.generated": "your file plus the pack's new settings",
   "qqq_link.detail.hash": "SHA-512: %s",
   "qqq_link.reason.install": "Not in this instance yet.",
   "qqq_link.reason.replace": "Installed by QQQ-LINK earlier; the pack now ships a different version. The old file is backed up.",
@@ -66,6 +69,9 @@
   "qqq_link.reason.conflict_modified": "You changed this file, and the pack now ships a new version of it.",
   "qqq_link.reason.conflict_duplicate": "You have another copy of this mod. Two copies of one mod stop Fabric from starting.",
   "qqq_link.reason.conflict_choice": "Keeping yours means QQQ-LINK leaves it alone until the pack changes this file again.",
+  "qqq_link.reason.merge": "The pack has settings you do not have yet (for example, keys of new mods). They are added; your own settings and keys stay as they are.",
+  "qqq_link.reason.conflict_extra": "This mod is not in the pack, and the server will not let you in with it: your mods must match the server's.",
+  "qqq_link.reason.conflict_extra_choice": "If you keep it, QQQ-LINK will not ask again until the file changes, but you cannot join the server with it.",
 
   "qqq_link.progress.phase.downloading": "Downloading files",
   "qqq_link.progress.phase.extracting": "Unpacking modpack files",

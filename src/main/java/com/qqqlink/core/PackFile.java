@@ -17,9 +17,21 @@ public record PackFile(
         List<String> downloads,
         Source source,
         String archiveEntry,
-        boolean optional) {
+        boolean optional,
+        byte[] content) {
 
-    public enum Source { DOWNLOAD, OVERRIDE }
+    public enum Source { DOWNLOAD, OVERRIDE, GENERATED }
+
+    public PackFile(String path, String sha1, String sha512, long size, List<String> downloads, Source source, String archiveEntry, boolean optional) {
+        this(path, sha1, sha512, size, downloads, source, archiveEntry, optional, null);
+    }
+
+    /** A file QQQ-LINK writes itself, such as the player's options.txt with the pack's missing keys added. */
+    public static PackFile generated(String path, byte[] content) {
+        return new PackFile(path, com.qqqlink.updater.Hashes.hex(com.qqqlink.updater.Hashes.sha1().digest(content)),
+                com.qqqlink.updater.Hashes.hex(com.qqqlink.updater.Hashes.sha512().digest(content)), content.length, List.of(),
+                Source.GENERATED, null, false, content.clone());
+    }
 
     private static final Pattern MODRINTH_PROJECT = Pattern.compile("^https://cdn\\.modrinth\\.com/data/([A-Za-z0-9]{8})/versions/");
 

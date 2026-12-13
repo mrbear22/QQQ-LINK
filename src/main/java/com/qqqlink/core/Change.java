@@ -20,7 +20,11 @@ public final class Change {
         /** A managed configuration file was changed locally; the pack's version is unchanged. */
         CONFLICT_EDITED,
         /** An unmanaged jar ({@code oldPath}) is another copy of a mod the pack installs. */
-        CONFLICT_DUPLICATE
+        CONFLICT_DUPLICATE,
+        /** The player's options.txt gets the pack's keys it lacks; the player's values stay. */
+        MERGE,
+        /** A jar of the player's ({@code path} = {@code oldPath}) is not in the pack, and the server does not accept it. */
+        CONFLICT_EXTRA
     }
 
     public enum Resolution { REPLACE, KEEP }

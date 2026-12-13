@@ -8,6 +8,7 @@ import com.qqqlink.core.Downloader;
 import com.qqqlink.core.LocalFiles;
 import com.qqqlink.core.ManagedState;
 import com.qqqlink.core.MrpackReader;
+import com.qqqlink.core.OptionsMerge;
 import com.qqqlink.core.PackIndex;
 import com.qqqlink.core.Stager;
 import com.qqqlink.updater.Installer;
@@ -71,6 +72,10 @@ public final class SyncController {
     private volatile boolean started;
     private volatile Installer.Result appliedInGame;
     private volatile boolean resourcePacksChanged;
+    private volatile long lastCheck = System.currentTimeMillis();
+    /** The player chose to play without synchronizing: no re-checks for the rest of the session. */
+    private volatile boolean playingUnsynced;
+    private static final long RECHECK_INTERVAL_MS = 10_000;
 
     private Layout layout;
     private ManagedState state;
@@ -89,6 +94,20 @@ public final class SyncController {
         runAsync("QQQ-LINK check", this::check);
     }
 
+    /**
+     * After the player was disconnected (for example by the server's mod check after a pack
+     * release), checks the pack again; when it changed, the next screen is the review.
+     */
+    public void recheck() {
+        if (!started || phase != Phase.PASSED || playingUnsynced || System.currentTimeMillis() - lastCheck < RECHECK_INTERVAL_MS
+                || Files.exists(layout.launcherManifest)) return;
+        lastCheck = System.currentTimeMillis();
+        runAsync("QQQ-LINK check", () -> {
+            phase = Phase.CHECKING;
+            check(true);
+        });
+    }
+
     public void retryCheck() {
         if (phase != Phase.CHECK_FAILED && phase != Phase.STAGE_FAILED && phase != Phase.REVIEW) return;
         phase = Phase.CHECKING;
@@ -97,7 +116,17 @@ public final class SyncController {
     }
 
     private void check() {
+        check(false);
+    }
+
+    /** @param quiet a failed re-check keeps the game playable (the disconnect may itself have been the network) */
+    private void check(boolean quiet) {
         try {
+            if (Files.exists(layout.launcherManifest)) {
+                QqqLink.LOG.info("The qqq-craft launcher keeps this instance up to date; nothing to synchronize");
+                phase = Phase.PASSED;
+                return;
+            }
             Files.createDirectories(layout.dataDir);
             if (Updater.isRunning(layout)) {
                 phase = Phase.UPDATER_BUSY;
@@ -147,6 +176,10 @@ public final class SyncController {
             phase = Phase.REVIEW;
         } catch (Exception e) {
             QqqLink.LOG.error("Modpack check failed", e);
+            if (quiet) {
+                phase = Phase.PASSED;
+                return;
+            }
             error = describe(e);
             phase = Phase.CHECK_FAILED;
         }
@@ -227,7 +260,9 @@ public final class SyncController {
      */
     public static boolean needsRestart(Plan plan) {
         for (Plan.Op op : plan.ops) {
-            if (op.dest().toLowerCase(java.util.Locale.ROOT).startsWith("mods/")) return true;
+            String dest = op.dest().toLowerCase(java.util.Locale.ROOT);
+            // The running game keeps its options in memory and would write them over the new options.txt.
+            if (dest.startsWith("mods/") || dest.equals(OptionsMerge.FILE)) return true;
         }
         return false;
     }
@@ -251,7 +286,8 @@ public final class SyncController {
 
     private static void mergeConflicts(ChangeReport r, List<Change> conflicts) {
         for (Change conflict : conflicts) {
-            r.changes.removeIf(c -> !c.isConflict() && c.path.equals(conflict.path));
+            r.changes.removeIf(c -> !c.isConflict() && c.path.equals(conflict.path)
+                    || c.kind == Change.Kind.CONFLICT_EXTRA && c.path.equals(conflict.oldPath)); // the duplicate decision replaces it
             r.changes.add(conflict);
         }
     }
@@ -266,6 +302,7 @@ public final class SyncController {
     /** The player continues without synchronizing (offline, or after repeated failures). */
     public void continueWithoutSync() {
         QqqLink.LOG.warn("Continuing without synchronizing the modpack");
+        playingUnsynced = true;
         if (phase == Phase.PENDING_INSTALL && !Files.exists(layout.journalFile)) {
             try {
                 // Discard the unapplied plan; the next launch compares and offers it again.

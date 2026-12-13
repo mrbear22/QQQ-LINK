@@ -25,18 +25,28 @@ public final class PersonalFiles {
     static final List<String> BUILT_IN = List.of(
             // vanilla game settings, keybinds, server list
             "options.txt", "optionsof.txt", "optionsshaders.txt", "servers.dat",
+            // client configs of any mod (DAP's own settings screen writes config/coopmoves_client.json; its
+            // config/coopmoves.json switches moves and network payloads on both sides, so it stays the pack's)
+            "config/**-client.*", "config/**-client-*", "config/**_client.*", "config/**.client.*", "config/**/client.*",
             // graphics
-            "config/sodium-options.json", "config/sodium-extra-options.json", "config/sodium-fingerprint.json",
-            "config/iris.properties", "config/fabric/indigo-renderer.properties",
+            "config/sodium-options.json", "config/sodium-extra-options.json", "config/sodium-extra.properties",
+            "config/sodium-fingerprint.json", "config/iris.properties", "config/fabric/indigo-renderer.properties",
+            // client-only mods
+            "config/MouseTweaks.cfg", "config/WalksyLib/**", "config/badoptimizations.txt", "config/bobby.conf", "config/brb.toml",
+            "config/chat_heads.json5", "config/dynamic_fps.json", "config/f5zoom.toml", "config/fallingleaves.json",
+            "config/immediatelyfast.json", "config/lambdynlights.toml", "config/modmenu.json", "config/moreculling.toml",
+            "config/shieldfixes.json", "config/zoomify.json",
             // maps and waypoints
-            "config/xaero/**", "config/xaerominimap*.txt", "config/xaeroworldmap*.txt", "xaero/**", "XaeroWaypoints/**",
-            "journeymap/**",
+            "config/xaero/**/profiles/**", "config/xaero*.txt", "xaero/**", "XaeroWaypoints/**", "journeymap/**",
             // HUD, audio, voice chat and other per-player settings
-            "config/jade/plugins.json", "config/jade/sort-order.json",
-            "config/sound_physics_remastered/sound_rates.properties",
-            "config/voicechat/voicechat-client.properties",
+            "config/jade/**", "config/sound_physics_remastered/**",
+            "config/voicechat/category-volumes.properties", "config/voicechat/player-volumes.properties",
+            "config/voicechat/username-cache.json", "config/appleskin.json5", "config/emi.css", "config/entityculling.json",
+            "config/fzzy_config/keybinds.toml", "config/inventorymanagement.toml", "config/libgui.json5",
+            "config/notenoughanimations.json", "config/simple-rpc/**", "config/simplytooltips/**", "config/skinlayers.json",
+            "config/talkbubbles.json5", "config/trender.json", "config/voicemouth.json",
             // rewritten by their mods on every launch
-            "config/c2me.toml", "config/vmp.properties", "config/naturalist-*.properties", "config/coopmoves*.json");
+            "config/c2me.toml", "config/vmp.properties", "config/naturalist-*.properties");
 
     private final List<Pattern> patterns = new ArrayList<>();
 

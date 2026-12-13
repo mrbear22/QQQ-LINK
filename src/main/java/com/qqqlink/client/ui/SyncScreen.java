@@ -344,7 +344,12 @@ public final class SyncScreen extends QqqScreen {
             }
             if (c.isConflict() && dy + 18 <= y + h) {
                 int bx = nameX;
-                bx = toggle(ctx, bx, dy + 3, Tr.t(c.kind == Change.Kind.CONFLICT_EDITED ? "conflict.restore" : "conflict.replace"), c.resolution == Change.Resolution.REPLACE, Theme.UPDATED, mouseX, mouseY,
+                String replace = switch (c.kind) {
+                    case CONFLICT_EDITED -> "conflict.restore";
+                    case CONFLICT_EXTRA -> "conflict.remove";
+                    default -> "conflict.replace";
+                };
+                bx = toggle(ctx, bx, dy + 3, Tr.t(replace), c.resolution == Change.Resolution.REPLACE, Theme.UPDATED, mouseX, mouseY,
                         () -> c.resolution = Change.Resolution.REPLACE);
                 toggle(ctx, bx + 6, dy + 3, Tr.t("conflict.keep"), c.resolution == Change.Resolution.KEEP, Theme.CONFLICT, mouseX, mouseY,
                         () -> c.resolution = Change.Resolution.KEEP);
@@ -380,6 +385,8 @@ public final class SyncScreen extends QqqScreen {
             case REPLACE -> Tr.t(config ? "action.overwrite" : "action.update");
             case REMOVE -> Tr.t("action.remove");
             case RELEASE -> Tr.t("action.release");
+            case MERGE -> Tr.t("action.merge");
+            case CONFLICT_EXTRA -> Tr.t(c.resolution == Change.Resolution.REPLACE ? "action.remove" : "action.conflict_keep");
             case CONFLICT_EDITED -> Tr.t(c.resolution == Change.Resolution.REPLACE ? "action.restore" : "action.conflict_keep");
             case CONFLICT_UNMANAGED, CONFLICT_MODIFIED, CONFLICT_DUPLICATE ->
                     Tr.t(c.resolution == Change.Resolution.REPLACE ? "action.conflict_replace" : "action.conflict_keep");
@@ -389,16 +396,20 @@ public final class SyncScreen extends QqqScreen {
     private static List<Text> details(Change c) {
         List<Text> lines = new ArrayList<>();
         lines.add(Tr.t("detail.path", c.path));
-        if (c.oldPath != null) {
+        if (c.oldPath != null && !c.oldPath.equals(c.path)) {
             lines.add(Tr.t(c.kind == Change.Kind.CONFLICT_DUPLICATE ? "detail.your_copy" : "detail.replaces", c.oldPath));
         }
         if (c.target != null) {
-            Text source = Tr.t(c.target.source() == PackFile.Source.DOWNLOAD ? "detail.source.cdn" : "detail.source.archive");
+            Text source = Tr.t(switch (c.target.source()) {
+                case DOWNLOAD -> "detail.source.cdn";
+                case OVERRIDE -> "detail.source.archive";
+                case GENERATED -> "detail.source.generated";
+            });
             lines.add(Tr.t("detail.size", Theme.bytes(c.target.size()), source));
             lines.add(Tr.t("detail.hash", c.target.sha512().substring(0, 24) + "…"));
         }
         lines.add(Tr.t("reason." + c.kind.name().toLowerCase()));
-        if (c.isConflict()) lines.add(Tr.t("reason.conflict_choice"));
+        if (c.isConflict()) lines.add(Tr.t(c.kind == Change.Kind.CONFLICT_EXTRA ? "reason.conflict_extra_choice" : "reason.conflict_choice"));
         return lines;
     }
 

@@ -41,6 +41,10 @@ public final class LocalFiles {
         return sha;
     }
 
+    public String readString(String path) throws IOException {
+        return Files.readString(layout.game(path), java.nio.charset.StandardCharsets.UTF_8);
+    }
+
     public ModMeta modMeta(String path) {
         return metaCache.computeIfAbsent(path, p -> exists(p) ? ModMeta.read(layout.game(p)) : null);
     }
